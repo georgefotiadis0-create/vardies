@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="el" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ημερολόγιο Βαρδιών</title>
+
+  <!-- iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Βάρδιες €" />
+  <meta name="theme-color" content="#000000" id="theme-color-meta" />
+
+  <!-- Εικονίδιο για iPhone Home Screen -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23059669'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ctext x='90' y='118' font-family='-apple-system, BlinkMacSystemFont, sans-serif' font-size='90' font-weight='800' fill='white' text-anchor='middle'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            iosBgDark: '#000000',
+            iosCardDark: '#1c1c1e',
+            iosInputDark: '#2c2c2e',
+            iosBgLight: '#f2f2f7',
+            iosCardLight: '#ffffff',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      overscroll-behavior-y: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    }
+
+    .pt-safe {
+      padding-top: max(0.85rem, env(safe-area-inset-top));
+    }
+
+    .pb-safe-nav {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+
+    .nav-bottom-safe {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .ios-btn {
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .ios-btn:active {
+      transform: scale(0.97);
+      opacity: 0.85;
+    }
+
+    input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-height: 2.85rem;
+    }
+  </style>
+</head>
+<body class="bg-iosBgLight dark:bg-iosBgDark text-zinc-900 dark:text-zinc-50 min-h-screen">
+
+  <!-- Toast Ειδοποίηση (αντί για alert) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2 pt-safe"></div>
+
+  <!-- Custom Confirm Modal (αντί για confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-iosCardDark border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold mb-2">Επιβεβαίωση</h3>
+      <p id="confirm-message" class="text-sm text-zinc-600 dark:text-zinc-400 mb-6 leading-relaxed">Είστε σίγουροι;</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="confirm-cancel-btn" type="button" class="ios-btn py-3 px-4 rounded-2xl font-semibold text-sm bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+          Ακύρωση
+        </button>
+        <button id="confirm-ok-btn" type="button" class="ios-btn py-3 px-4 rounded-2xl font-semibold text-sm bg-rose-600 text-white">
+          Διαγραφή
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-iosBgLight/90 dark:bg-iosBgDark/90 backdrop-blur-xl border-b border-zinc-200/70 dark:border-zinc-800/80 pt-safe">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-emerald-500 flex items-center justify-center text-white font-extrabold text-lg shadow-md shadow-emerald-500/20">
+          €
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight leading-tight">Ημερολόγιο Βαρδιών</h1>
+          <p id="header-subtitle" class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Απλή Καταχώριση</p>
+        </div>
+      </div>
+
+      <!-- Dark / Light Mode Toggle -->
+      <button id="btn-theme-toggle" type="button" aria-label="Αλλαγή θέματος" class="ios-btn p-2.5 rounded-2xl bg-white dark:bg-iosCardDark border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+        <svg class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
+        </svg>
+        <svg class="w-5 h-5 block dark:hidden text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-lg mx-auto px-4 pt-4 pb-safe-nav space-y-4">
+
+    <!-- =================================================================== -->
+    <!-- ΚΑΡΤΕΛΑ 1: ΑΡΧΙΚΗ (ΣΤΑΤΙΣΤΙΚΑ & ΚΑΤΑΧΩΡΙΣΗ ΒΑΡΔΙΑΣ)                 -->
+    <!-- =================================================================== -->
+    <div id="view-main" class="space-y-4">
+
+    <!-- =================================================================== -->
+    <!-- ΠΑΝΩ ΨΗΛΑ: ΔΥΝΑΜΙΚΑ ΣΤΑΤΙΣΤΙΚΑ, ΗΜΕΡΟΜΗΝΙΕΣ & ΜΕΣΟΙ ΟΡΟΙ          -->
+    <!-- =================================================================== -->
+    <section id="top-stats-panel" class="space-y-3">
+
+      <!-- Επιλογή Περιόδου (Σήμερα, 7 Ημέρες, Μήνας, Προηγ. Μήνας, Όλα + Από/Έως) -->
+      <div class="bg-white dark:bg-iosCardDark rounded-3xl p-4 border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Επιλογή Ημερομηνιών</span>
+          <span id="stats-period-badge" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 truncate">Όλες οι βάρδιες</span>
+        </div>
+
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-range="today" class="range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300">Σήμερα</button>
+          <button type="button" data-range="7days" class="range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300">7 Ημέρες</button>
+          <button type="button" data-range="month" class="range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300">Αυτός ο Μήνας</button>
+          <button type="button" data-range="prev-month" class="range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300">Προηγ. Μήνας</button>
+          <button type="button" data-range="all" class="range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-white">Όλα</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+          <div>
+            <label for="stats-from" class="block text-[11px] font-semibold text-zinc-400 mb-1">Από</label>
+            <input type="date" id="stats-from" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="stats-to" class="block text-[11px] font-semibold text-zinc-400 mb-1">Έως</label>
+            <input type="date" id="stats-to" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Επιλογή Μετρικής (Σύνολο / Μόνο Έσοδα / Μόνο Tips) -->
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-metric="total" class="metric-btn ios-btn p-3 rounded-2xl text-center border-2 border-emerald-500 bg-emerald-500/10">
+          <div class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Σύνολο</div>
+          <div id="metric-val-total" class="text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">0,00 €</div>
+        </button>
+        <button type="button" data-metric="earnings" class="metric-btn ios-btn p-3 rounded-2xl text-center border-2 border-transparent bg-white dark:bg-iosCardDark">
+          <div class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Μόνο Έσοδα</div>
+          <div id="metric-val-earnings" class="text-sm sm:text-base font-extrabold mt-0.5">0,00 €</div>
+        </button>
+        <button type="button" data-metric="tips" class="metric-btn ios-btn p-3 rounded-2xl text-center border-2 border-transparent bg-white dark:bg-iosCardDark">
+          <div class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Μόνο Tips</div>
+          <div id="metric-val-tips" class="text-sm sm:text-base font-extrabold mt-0.5">0,00 €</div>
+        </button>
+      </div>
+
+      <!-- Κάρτα Συνόλων, Ωρών & Μέσων Όρων για Επιλεγμένες Ημερομηνίες -->
+      <div class="bg-zinc-900 dark:bg-iosCardDark text-white rounded-3xl p-5 shadow-xl border border-zinc-800 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div id="kpi-active-label" class="text-xs font-semibold text-zinc-400">Συνολικά Χρήματα (Έσοδα + Tips)</div>
+            <div id="kpi-active-amount" class="text-3xl font-extrabold text-emerald-400 mt-1">0,00 €</div>
+            <div id="kpi-range-dates" class="text-[11px] text-zinc-400 mt-1">-</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs text-zinc-400">Σύνολο Ωρών</div>
+            <div id="kpi-total-hours" class="text-xl font-extrabold text-white mt-0.5">0,0 ώρες</div>
+            <div id="kpi-shifts-count" class="text-[11px] text-zinc-400">0 βάρδιες</div>
+          </div>
+        </div>
+
+        <!-- Μέσος Όρος / Ώρα για το επιλεγμένο διάστημα -->
+        <div class="pt-3 border-t border-zinc-800 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-zinc-400">Μέσος Όρος / Ώρα</div>
+            <div id="avg-hours-sub" class="text-[11px] text-zinc-500 mt-0.5">σε 0,0 ώρες</div>
+          </div>
+          <div id="avg-per-hour" class="text-2xl font-extrabold text-emerald-400">0,00 €</div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- ΚΑΤΩ ΑΠΟ ΤΑ ΣΤΑΤΙΣΤΙΚΑ: ΑΠΛΗ ΦΟΡΜΑ ΚΑΤΑΧΩΡΙΣΗΣ (4 ΠΕΔΙΑ)          -->
+    <!-- =================================================================== -->
+    <section id="tab-log" class="tab-section space-y-4 pt-1">
+
+      <!-- Banner Επεξεργασίας -->
+      <div id="edit-banner" class="hidden items-center justify-between bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 px-4 py-3 rounded-2xl">
+        <span class="text-xs font-bold">Επεξεργασία υπάρχουσας βάρδιας</span>
+        <button type="button" id="btn-cancel-edit" class="text-xs font-extrabold underline">Ακύρωση</button>
+      </div>
+
+      <!-- Απλή Φόρμα 4 Πεδίων -->
+      <form id="shift-form" class="bg-white dark:bg-iosCardDark rounded-3xl p-5 border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm space-y-4" novalidate>
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold tracking-tight">Νέα Βάρδια</h2>
+          <span id="live-per-hour" class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            0,00 €/ώρα • 0,00 € σύνολο
+          </span>
+        </div>
+
+        <input type="hidden" id="edit-shift-id" value="" />
+
+        <!-- 1. Ημερομηνία -->
+        <div>
+          <label for="input-date" class="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">Ημερομηνία</label>
+          <input type="date" id="input-date" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark border-2 border-transparent focus:border-emerald-500 px-4 py-3 text-base font-bold outline-none" />
+        </div>
+
+        <!-- 2. Ώρες (Ένα απλό κουτάκι, δέχεται και κόμμα και τελεία) -->
+        <div>
+          <label for="input-hours" class="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">Ώρες</label>
+          <div class="relative">
+            <input type="text" id="input-hours" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" oninput="window.handleLivePreview && window.handleLivePreview()" placeholder="π.χ. 5 ή 7,5" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark border-2 border-transparent focus:border-emerald-500 pl-4 pr-14 py-3.5 text-lg font-extrabold outline-none" />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 text-sm font-bold">ώρες</span>
+          </div>
+        </div>
+
+        <!-- 3. Έσοδα (€) -->
+        <div>
+          <label for="input-earnings" class="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">Έσοδα (€)</label>
+          <div class="relative">
+            <input type="text" id="input-earnings" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" oninput="window.handleLivePreview && window.handleLivePreview()" placeholder="π.χ. 60" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark border-2 border-transparent focus:border-emerald-500 pl-4 pr-10 py-3.5 text-lg font-extrabold outline-none" />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 text-base font-bold">€</span>
+          </div>
+        </div>
+
+        <!-- 4. Tips (€) -->
+        <div>
+          <label for="input-tips" class="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">Tips (€)</label>
+          <div class="relative">
+            <input type="text" id="input-tips" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" oninput="window.handleLivePreview && window.handleLivePreview()" placeholder="π.χ. 10" class="w-full rounded-2xl bg-zinc-100 dark:bg-iosInputDark border-2 border-transparent focus:border-emerald-500 pl-4 pr-10 py-3.5 text-lg font-extrabold outline-none" />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 text-base font-bold">€</span>
+          </div>
+        </div>
+
+        <!-- Κουμπί Αποθήκευσης -->
+        <button type="submit" id="btn-save-shift" class="ios-btn w-full py-4 mt-1 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+          <span id="btn-save-text">Αποθήκευση Βάρδιας</span>
+        </button>
+      </form>
+    </section>
+
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ΚΑΡΤΕΛΑ 2: ΞΕΧΩΡΙΣΤΗ ΟΘΟΝΗ ΙΣΤΟΡΙΚΟΥ & BACKUP                       -->
+    <!-- =================================================================== -->
+    <section id="tab-history" class="hidden space-y-3">
+
+      <!-- Κάρτα Backup & Επαναφοράς (iCloud / Αρχεία iPhone + CSV) -->
+      <div class="bg-white dark:bg-iosCardDark rounded-3xl p-4 border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold">Backup &amp; Επαναφορά</div>
+            <div id="last-backup-badge" class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5">
+              Τελευταίο backup: Δεν έχει γίνει ακόμα
+            </div>
+          </div>
+          <span id="history-total-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300 shrink-0">
+            0 βάρδιες
+          </span>
+        </div>
+
+        <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          Αποθήκευσε αντίγραφο στα <strong>Αρχεία / iCloud Drive</strong> του iPhone για να μην χάσεις ποτέ τις βάρδιές σου αν καθαρίσεις το Safari.
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="btn-export-json" class="ios-btn py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20">
+            <span>💾 Αποθήκευση Backup</span>
+          </button>
+
+          <label class="ios-btn py-3 px-3 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer text-center">
+            <span>📂 Επαναφορά Backup</span>
+            <input type="file" id="input-import-json" accept=".json,application/json,text/plain" class="hidden" />
+          </label>
+        </div>
+
+        <button type="button" id="btn-export-csv" class="ios-btn w-full py-2.5 px-3 rounded-2xl bg-zinc-100 dark:bg-iosInputDark text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5">
+          <span>📊 Εξαγωγή Excel (CSV)</span>
+        </button>
+      </div>
+
+      <!-- Λίστα Καταχωρίσεων -->
+      <div id="history-list" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Κάτω Μπάρα Καρτελών (Αρχική / Ιστορικό & Backup) -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/90 dark:bg-iosCardDark/90 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 nav-bottom-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-2 pt-2 px-4">
+      <button type="button" data-tab="main" class="nav-tab-btn ios-btn flex flex-col items-center justify-center py-1.5 text-emerald-600 dark:text-emerald-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+        <span class="text-[11px] font-bold mt-1">Στατιστικά &amp; Νέα</span>
+      </button>
+
+      <button type="button" data-tab="history" class="nav-tab-btn ios-btn relative flex flex-col items-center justify-center py-1.5 text-zinc-500 dark:text-zinc-400">
+        <div class="relative">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
+          <span id="nav-history-badge" class="hidden absolute -top-1.5 -right-3 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold leading-tight">0</span>
+        </div>
+        <span class="text-[11px] font-bold mt-1">Ιστορικό &amp; Backup</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    /**
+     * =========================================================================
+     * ΑΠΛΟ ΗΜΕΡΟΛΟΓΙΟ ΒΑΡΔΙΩΝ (iPhone PWA)
+     * 100% υποστήριξη ελληνικού πληκτρολογίου (κόμμα ή τελεία στα δεκαδικά),
+     * μόνιμη αποθήκευση στο localStorage, στατιστικά, μέσοι όροι & Backup/Restore.
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'simple_shifts_ios_v1';
+    const THEME_KEY = 'simple_shifts_theme_v1';
+    const BACKUP_META_KEY = 'simple_shifts_last_backup_v1';
+
+    let shifts = [];
+    let selectedMetric = 'total'; // 'total' | 'earnings' | 'tips'
+    let activeRange = 'all';
+
+    // -------------------------------------------------------------------------
+    // Βοηθητικές Συναρτήσεις Αριθμών, Ημερομηνιών & Ειδοποιήσεων
+    // -------------------------------------------------------------------------
+    function parseNum(val) {
+      if (typeof val === 'number') {
+        return Number.isFinite(val) ? val : 0;
+      }
+      if (val === null || val === undefined) return 0;
+      const cleaned = String(val)
+        .trim()
+        .replace(/€/g, '')
+        .replace(/\s+/g, '')
+        .replace(/,/g, '.')
+        .replace(/[^0-9.-]/g, '');
+      if (!cleaned || cleaned === '.' || cleaned === '-' || cleaned === '-.') return 0;
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) && num >= 0 ? num : 0;
+    }
+
+    // Alias για συμβατότητα
+    const parseCleanNumber = parseNum;
+
+    function formatCurrency(amount) {
+      const n = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+      return n.toLocaleString('el-GR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' €';
+    }
+
+    function formatHours(hours) {
+      const n = Number.isFinite(Number(hours)) ? Number(hours) : 0;
+      return n.toLocaleString('el-GR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateGR(iso) {
+      if (!iso || typeof iso !== 'string') return '-';
+      const parts = iso.split('-');
+      if (parts.length !== 3) return iso;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const bgClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900';
+
+      toast.className = `${bgClass} px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold text-center transition-all duration-200 opacity-0 -translate-y-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', '-translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    function showConfirm(title, message, okLabel = 'Επιβεβαίωση', cancelLabel = 'Ακύρωση', isDanger = true) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        const titleEl = document.getElementById('confirm-title');
+        const msgEl = document.getElementById('confirm-message');
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+        if (!modal || !okBtn || !cancelBtn) {
+          resolve(true);
+          return;
+        }
+
+        if (titleEl) titleEl.textContent = title;
+        if (msgEl) msgEl.textContent = message;
+        okBtn.textContent = okLabel;
+        cancelBtn.textContent = cancelLabel;
+
+        if (isDanger) {
+          okBtn.className = 'ios-btn py-3 px-4 rounded-2xl font-semibold text-sm bg-rose-600 text-white';
+        } else {
+          okBtn.className = 'ios-btn py-3 px-4 rounded-2xl font-semibold text-sm bg-emerald-500 text-white';
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const done = (res) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          resolve(res);
+        };
+        const onOk = () => done(true);
+        const onCancel = () => done(false);
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Αποθήκευση & Φόρτωση (localStorage)
+    // -------------------------------------------------------------------------
+    function loadShifts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          shifts = [];
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          shifts = parsed.map((s, i) => ({
+            id: s.id || ('shift_' + Date.now() + '_' + i),
+            date: String(s.date || getTodayISO()).slice(0, 10),
+            hours: parseNum(s.hours),
+            earnings: parseNum(s.earnings),
+            tips: parseNum(s.tips)
+          }));
+          shifts.sort((a, b) => b.date.localeCompare(a.date));
+        } else {
+          shifts = [];
+        }
+      } catch (e) {
+        shifts = [];
+      }
+    }
+
+    function saveShifts() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(shifts));
+      } catch (e) {
+        showToast('Σφάλμα αποθήκευσης στη μνήμη της συσκευής.', 'error');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Θέμα (Dark / Light Mode)
+    // -------------------------------------------------------------------------
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      const htmlEl = document.documentElement;
+      const metaTheme = document.getElementById('theme-color-meta');
+
+      if (saved === 'light') {
+        htmlEl.classList.remove('dark');
+        if (metaTheme) metaTheme.setAttribute('content', '#f2f2f7');
+      } else {
+        htmlEl.classList.add('dark');
+        if (metaTheme) metaTheme.setAttribute('content', '#000000');
+      }
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      const metaTheme = document.getElementById('theme-color-meta');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', isDark ? '#000000' : '#f2f2f7');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Ζωντανή Προεπισκόπηση Φόρμας (€/ώρα & Σύνολο Βάρδιας)
+    // -------------------------------------------------------------------------
+    window.handleLivePreview = function() {
+      const hoursEl = document.getElementById('input-hours');
+      const earningsEl = document.getElementById('input-earnings');
+      const tipsEl = document.getElementById('input-tips');
+      const liveBadge = document.getElementById('live-per-hour');
+
+      if (!liveBadge) return;
+
+      const h = parseNum(hoursEl ? hoursEl.value : 0);
+      const e = parseNum(earningsEl ? earningsEl.value : 0);
+      const t = parseNum(tipsEl ? tipsEl.value : 0);
+      const total = Number(e) + Number(t);
+      const perHour = h > 0 ? (total / h) : 0;
+
+      liveBadge.textContent = `${formatCurrency(perHour).replace(' €', ' €/ώρα')} • ${formatCurrency(total)} σύνολο`;
+    };
+
+    // -------------------------------------------------------------------------
+    // Φόρμα Καταχώρισης & Επεξεργασίας Βάρδιας
+    // -------------------------------------------------------------------------
+    function resetForm() {
+      const editIdEl = document.getElementById('edit-shift-id');
+      const dateEl = document.getElementById('input-date');
+      const hoursEl = document.getElementById('input-hours');
+      const earningsEl = document.getElementById('input-earnings');
+      const tipsEl = document.getElementById('input-tips');
+      const bannerEl = document.getElementById('edit-banner');
+      const saveTextEl = document.getElementById('btn-save-text');
+
+      if (editIdEl) editIdEl.value = '';
+      if (dateEl) dateEl.value = getTodayISO();
+      if (hoursEl) hoursEl.value = '';
+      if (earningsEl) earningsEl.value = '';
+      if (tipsEl) tipsEl.value = '';
+
+      if (bannerEl) {
+        bannerEl.classList.add('hidden');
+        bannerEl.classList.remove('flex');
+      }
+      if (saveTextEl) saveTextEl.textContent = 'Αποθήκευση Βάρδιας';
+      window.handleLivePreview();
+    }
+
+    function handleFormSubmit(e) {
+      if (e) e.preventDefault();
+
+      const dateEl = document.getElementById('input-date');
+      const hoursEl = document.getElementById('input-hours');
+      const earningsEl = document.getElementById('input-earnings');
+      const tipsEl = document.getElementById('input-tips');
+      const editIdEl = document.getElementById('edit-shift-id');
+
+      const dateVal = (dateEl && dateEl.value) ? dateEl.value : getTodayISO();
+      const hours = parseNum(hoursEl ? hoursEl.value : 0);
+      const earnings = parseNum(earningsEl ? earningsEl.value : 0);
+      const tips = parseNum(tipsEl ? tipsEl.value : 0);
+      const editId = editIdEl ? editIdEl.value.trim() : '';
+
+      if (hours <= 0 && earnings <= 0 && tips <= 0) {
+        showToast('Συμπλήρωσε ώρες, έσοδα ή tips πρώτα.', 'error');
+        return;
+      }
+
+      if (editId) {
+        const idx = shifts.findIndex(s => s.id === editId);
+        if (idx !== -1) {
+          shifts[idx] = {
+            id: editId,
+            date: dateVal,
+            hours: Number(hours),
+            earnings: Number(earnings),
+            tips: Number(tips)
+          };
+          showToast('Η βάρδια ενημερώθηκε!');
+        }
+      } else {
+        shifts.unshift({
+          id: 'sh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: dateVal,
+          hours: Number(hours),
+          earnings: Number(earnings),
+          tips: Number(tips)
+        });
+        showToast('Η βάρδια αποθηκεύτηκε!');
+      }
+
+      shifts.sort((a, b) => b.date.localeCompare(a.date));
+      saveShifts();
+      resetForm();
+
+      if (activeRange === 'all') {
+        applyQuickRange('all');
+      } else {
+        refreshAllUI();
+      }
+    }
+
+    window.editShift = function(id) {
+      const target = shifts.find(s => s.id === id);
+      if (!target) return;
+
+      const editIdEl = document.getElementById('edit-shift-id');
+      const dateEl = document.getElementById('input-date');
+      const hoursEl = document.getElementById('input-hours');
+      const earningsEl = document.getElementById('input-earnings');
+      const tipsEl = document.getElementById('input-tips');
+      const bannerEl = document.getElementById('edit-banner');
+      const saveTextEl = document.getElementById('btn-save-text');
+
+      if (editIdEl) editIdEl.value = target.id;
+      if (dateEl) dateEl.value = target.date;
+      if (hoursEl) hoursEl.value = target.hours ? String(target.hours).replace('.', ',') : '';
+      if (earningsEl) earningsEl.value = target.earnings ? String(target.earnings).replace('.', ',') : '';
+      if (tipsEl) tipsEl.value = target.tips ? String(target.tips).replace('.', ',') : '';
+
+      if (bannerEl) {
+        bannerEl.classList.remove('hidden');
+        bannerEl.classList.add('flex');
+      }
+      if (saveTextEl) saveTextEl.textContent = 'Ενημέρωση Βάρδιας';
+
+      window.handleLivePreview();
+
+      if (typeof switchTab === 'function') {
+        switchTab('main');
+      }
+      const logSection = document.getElementById('tab-log');
+      if (logSection) {
+        logSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // Φίλτρα Ημερομηνιών, Υπολογισμός Στατιστικών & Μέσων Όρων
+    // -------------------------------------------------------------------------
+    function applyQuickRange(range) {
+      activeRange = range;
+      const fromEl = document.getElementById('stats-from');
+      const toEl = document.getElementById('stats-to');
+      const today = new Date();
+      const todayStr = getTodayISO();
+
+      document.querySelectorAll('.range-pill').forEach(btn => {
+        if (btn.dataset.range === range) {
+          btn.className = 'range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-white';
+        } else {
+          btn.className = 'range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300';
+        }
+      });
+
+      if (!fromEl || !toEl) return;
+
+      if (range === 'today') {
+        fromEl.value = todayStr;
+        toEl.value = todayStr;
+      } else if (range === '7days') {
+        const d = new Date(today);
+        d.setDate(d.getDate() - 6);
+        fromEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        toEl.value = todayStr;
+      } else if (range === 'month') {
+        const y = today.getFullYear();
+        const m = String(today.getMonth() + 1).padStart(2, '0');
+        fromEl.value = `${y}-${m}-01`;
+        toEl.value = todayStr;
+      } else if (range === 'prev-month') {
+        const firstPrev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const lastPrev = new Date(today.getFullYear(), today.getMonth(), 0);
+        fromEl.value = `${firstPrev.getFullYear()}-${String(firstPrev.getMonth() + 1).padStart(2, '0')}-01`;
+        toEl.value = `${lastPrev.getFullYear()}-${String(lastPrev.getMonth() + 1).padStart(2, '0')}-${String(lastPrev.getDate()).padStart(2, '0')}`;
+      } else if (range === 'all') {
+        if (shifts.length > 0) {
+          const sortedDates = shifts.map(s => s.date).sort();
+          fromEl.value = sortedDates[0];
+          toEl.value = sortedDates[sortedDates.length - 1];
+        } else {
+          fromEl.value = todayStr;
+          toEl.value = todayStr;
+        }
+      }
+
+      renderStats();
+    }
+
+    function countCalendarDaysInclusive(fromStr, toStr) {
+      if (!fromStr || !toStr) return 1;
+      const d1 = new Date(fromStr + 'T00:00:00');
+      const d2 = new Date(toStr + 'T00:00:00');
+      if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) return 1;
+      const diff = Math.round((d2.getTime() - d1.getTime()) / 86400000) + 1;
+      return diff >= 1 ? diff : 1;
+    }
+
+    function renderStats() {
+      const fromEl = document.getElementById('stats-from');
+      const toEl = document.getElementById('stats-to');
+      const fromVal = fromEl ? fromEl.value : '';
+      const toVal = toEl ? toEl.value : '';
+
+      const filtered = shifts.filter(s => {
+        if (fromVal && s.date < fromVal) return false;
+        if (toVal && s.date > toVal) return false;
+        return true;
+      });
+
+      let sumHours = 0;
+      let sumEarnings = 0;
+      let sumTips = 0;
+      const workDaysSet = new Set();
+
+      filtered.forEach(s => {
+        sumHours += Number(s.hours) || 0;
+        sumEarnings += Number(s.earnings) || 0;
+        sumTips += Number(s.tips) || 0;
+        if (s.date) workDaysSet.add(s.date);
+      });
+
+      const sumTotal = sumEarnings + sumTips;
+
+      // Ενημέρωση των 3 κουμπιών επιλογής μετρικής
+      const valTotalEl = document.getElementById('metric-val-total');
+      const valEarnEl = document.getElementById('metric-val-earnings');
+      const valTipsEl = document.getElementById('metric-val-tips');
+
+      if (valTotalEl) valTotalEl.textContent = formatCurrency(sumTotal);
+      if (valEarnEl) valEarnEl.textContent = formatCurrency(sumEarnings);
+      if (valTipsEl) valTipsEl.textContent = formatCurrency(sumTips);
+
+      document.querySelectorAll('.metric-btn').forEach(btn => {
+        if (btn.dataset.metric === selectedMetric) {
+          btn.className = 'metric-btn ios-btn p-3 rounded-2xl text-center border-2 border-emerald-500 bg-emerald-500/10';
+        } else {
+          btn.className = 'metric-btn ios-btn p-3 rounded-2xl text-center border-2 border-transparent bg-white dark:bg-iosCardDark';
+        }
+      });
+
+      let activeAmount = sumTotal;
+      let activeLabel = 'Συνολικά Χρήματα (Έσοδα + Tips)';
+      if (selectedMetric === 'earnings') {
+        activeAmount = sumEarnings;
+        activeLabel = 'Μόνο Έσοδα (Χωρίς Tips)';
+      } else if (selectedMetric === 'tips') {
+        activeAmount = sumTips;
+        activeLabel = 'Μόνο Tips';
+      }
+
+      const workDaysCount = workDaysSet.size;
+      const shiftsCount = filtered.length;
+      const calDaysCount = countCalendarDaysInclusive(fromVal, toVal);
+
+      const avgPerHour = sumHours > 0 ? (activeAmount / sumHours) : 0;
+      const avgPerWorkDay = workDaysCount > 0 ? (activeAmount / workDaysCount) : 0;
+      const avgPerCalDay = calDaysCount > 0 ? (activeAmount / calDaysCount) : 0;
+      const avgPerShift = shiftsCount > 0 ? (activeAmount / shiftsCount) : 0;
+      const avgHoursWorkDay = workDaysCount > 0 ? (sumHours / workDaysCount) : 0;
+      const avgHoursShift = shiftsCount > 0 ? (sumHours / shiftsCount) : 0;
+
+      // Ενημέρωση KPIs & Μέσων Όρων
+      const periodLabels = {
+        'today': 'Σήμερα',
+        '7days': 'Τελευταίες 7 ημέρες',
+        'month': 'Αυτός ο μήνας',
+        'prev-month': 'Προηγούμενος μήνας',
+        'all': 'Όλες οι βάρδιες',
+        'custom': 'Επιλεγμένο διάστημα'
+      };
+
+      const badgeEl = document.getElementById('stats-period-badge');
+      if (badgeEl) badgeEl.textContent = periodLabels[activeRange] || 'Επιλεγμένο διάστημα';
+
+      const kpiLabelEl = document.getElementById('kpi-active-label');
+      const kpiAmountEl = document.getElementById('kpi-active-amount');
+      const kpiDatesEl = document.getElementById('kpi-range-dates');
+      const kpiHoursEl = document.getElementById('kpi-total-hours');
+      const kpiShiftsEl = document.getElementById('kpi-shifts-count');
+
+      if (kpiLabelEl) kpiLabelEl.textContent = activeLabel;
+      if (kpiAmountEl) kpiAmountEl.textContent = formatCurrency(activeAmount);
+      if (kpiDatesEl) {
+        kpiDatesEl.textContent = (fromVal && toVal)
+          ? `${formatDateGR(fromVal)} – ${formatDateGR(toVal)}`
+          : 'Όλες οι ημερομηνίες';
+      }
+      if (kpiHoursEl) kpiHoursEl.textContent = `${formatHours(sumHours)} ώρες`;
+      if (kpiShiftsEl) kpiShiftsEl.textContent = `${shiftsCount} ${shiftsCount === 1 ? 'βάρδια' : 'βάρδιες'}`;
+
+      const avgHourWorkdayEl = document.getElementById('avg-hours-per-workday');
+      if (avgHourWorkdayEl) avgHourWorkdayEl.textContent = `Μ.Ο. ${formatHours(avgHoursWorkDay)}ω / εργάσιμη`;
+
+      const avgPerHourEl = document.getElementById('avg-per-hour');
+      const avgHoursSubEl = document.getElementById('avg-hours-sub');
+      if (avgPerHourEl) avgPerHourEl.textContent = formatCurrency(avgPerHour);
+      if (avgHoursSubEl) avgHoursSubEl.textContent = `σε ${formatHours(sumHours)} ώρες`;
+
+      const headerSubEl = document.getElementById('header-subtitle');
+      if (headerSubEl) {
+        headerSubEl.textContent = shifts.length > 0
+          ? `${shifts.length} αποθηκευμένες βάρδιες`
+          : 'Απλή Καταχώριση';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Ιστορικό & Επεξεργασία / Διαγραφή
+    // -------------------------------------------------------------------------
+    function renderLastBackupStatus() {
+      const badge = document.getElementById('last-backup-badge');
+      if (!badge) return;
+      const lastIso = localStorage.getItem(BACKUP_META_KEY);
+      if (!lastIso) {
+        badge.textContent = 'Τελευταίο backup: Δεν έχει γίνει ακόμα';
+        badge.className = 'text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5';
+        return;
+      }
+      const dt = new Date(lastIso);
+      if (Number.isNaN(dt.getTime())) {
+        badge.textContent = 'Τελευταίο backup: Αποθηκευμένο';
+        return;
+      }
+      const formatted = dt.toLocaleString('el-GR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      const daysAgo = Math.floor((Date.now() - dt.getTime()) / 86400000);
+      if (daysAgo >= 7 && shifts.length > 0) {
+        badge.textContent = `Τελευταίο backup: ${formatted} (Πάνω από 7 ημέρες)`;
+        badge.className = 'text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5';
+      } else {
+        badge.textContent = `Τελευταίο backup: ${formatted}`;
+        badge.className = 'text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5';
+      }
+    }
+
+    function renderHistory() {
+      const listEl = document.getElementById('history-list');
+      const badgeEl = document.getElementById('history-total-badge');
+      const navBadgeEl = document.getElementById('nav-history-badge');
+      if (badgeEl) {
+        badgeEl.textContent = `${shifts.length} ${shifts.length === 1 ? 'βάρδια' : 'βάρδιες'}`;
+      }
+      if (navBadgeEl) {
+        if (shifts.length > 0) {
+          navBadgeEl.textContent = shifts.length > 99 ? '99+' : String(shifts.length);
+          navBadgeEl.classList.remove('hidden');
+        } else {
+          navBadgeEl.classList.add('hidden');
+        }
+      }
+      renderLastBackupStatus();
+
+      if (!listEl) return;
+
+      if (shifts.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white dark:bg-iosCardDark rounded-3xl p-8 text-center border border-zinc-200/70 dark:border-zinc-800/80">
+            <p class="text-sm font-bold">Δεν υπάρχουν ακόμα βάρδιες</p>
+            <p class="text-xs text-zinc-400 mt-1">Πρόσθεσε νέα βάρδια παραπάνω ή πάτα «Επαναφορά Backup» αν έχεις αρχείο.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = shifts.map(s => {
+        const h = Number(s.hours) || 0;
+        const e = Number(s.earnings) || 0;
+        const t = Number(s.tips) || 0;
+        const total = e + t;
+        const rate = h > 0 ? (total / h) : 0;
+
+        return `
+          <div class="bg-white dark:bg-iosCardDark rounded-3xl p-4 border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-extrabold">${formatDateGR(s.date)}</div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400 font-semibold mt-0.5">
+                  ${formatHours(h)} ώρες • ${formatCurrency(rate).replace(' €', ' €/ώρα')}
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${formatCurrency(total)}</div>
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Έσοδα: ${formatCurrency(e)} | Tips: ${formatCurrency(t)}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <button type="button" onclick="window.editShift('${s.id}')" class="ios-btn py-2 px-3 rounded-xl bg-zinc-100 dark:bg-iosInputDark text-zinc-700 dark:text-zinc-200 text-xs font-bold">
+                ✏️ Επεξεργασία
+              </button>
+              <button type="button" onclick="window.deleteShift('${s.id}')" class="ios-btn py-2 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                🗑️ Διαγραφή
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function refreshAllUI() {
+      renderStats();
+      renderHistory();
+    }
+
+    window.deleteShift = async function(id) {
+      const ok = await showConfirm('Διαγραφή Βάρδιας', 'Θέλεις σίγουρα να διαγράψεις αυτή τη βάρδια;', 'Διαγραφή', 'Ακύρωση', true);
+      if (!ok) return;
+
+      shifts = shifts.filter(s => s.id !== id);
+      saveShifts();
+      refreshAllUI();
+      showToast('Η βάρδια διαγράφηκε.');
+    };
+
+    // -------------------------------------------------------------------------
+    // Εναλλαγή Καρτελών (Αρχική / Ιστορικό & Backup)
+    // -------------------------------------------------------------------------
+    function switchTab(tabName) {
+      const mainView = document.getElementById('view-main');
+      const historyView = document.getElementById('tab-history');
+      if (!mainView || !historyView) return;
+
+      if (tabName === 'history') {
+        mainView.classList.add('hidden');
+        historyView.classList.remove('hidden');
+      } else {
+        historyView.classList.add('hidden');
+        mainView.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab-btn ios-btn relative flex flex-col items-center justify-center py-1.5 text-emerald-600 dark:text-emerald-400';
+        } else {
+          btn.className = 'nav-tab-btn ios-btn relative flex flex-col items-center justify-center py-1.5 text-zinc-500 dark:text-zinc-400';
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // -------------------------------------------------------------------------
+    // Backup (JSON), Επαναφορά (Restore) & Εξαγωγή Excel (CSV)
+    // -------------------------------------------------------------------------
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
+    }
+
+    async function exportBackup() {
+      if (shifts.length === 0) {
+        showToast('Δεν υπάρχουν βάρδιες για backup ακόμα.', 'error');
+        return;
+      }
+
+      const payload = {
+        app: 'Ημερολόγιο Βαρδιών',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        shifts: shifts
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const filename = `vardies_backup_${getTodayISO()}.json`;
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+
+      try {
+        const file = new File([blob], filename, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Backup Βαρδιών'
+          });
+        } else {
+          triggerDownload(blob, filename);
+        }
+        localStorage.setItem(BACKUP_META_KEY, new Date().toISOString());
+        renderLastBackupStatus();
+        showToast('Το backup δημιουργήθηκε!');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        triggerDownload(blob, filename);
+        localStorage.setItem(BACKUP_META_KEY, new Date().toISOString());
+        renderLastBackupStatus();
+        showToast('Το αρχείο backup κατέβηκε!');
+      }
+    }
+
+    function exportCSV() {
+      if (shifts.length === 0) {
+        showToast('Δεν υπάρχουν βάρδιες για εξαγωγή.', 'error');
+        return;
+      }
+
+      const rows = [
+        ['Ημερομηνία', 'Ώρες', 'Έσοδα (€)', 'Tips (€)', 'Σύνολο (€)', '€/Ώρα'].join(';')
+      ];
+
+      shifts.forEach(s => {
+        const h = Number(s.hours) || 0;
+        const e = Number(s.earnings) || 0;
+        const t = Number(s.tips) || 0;
+        const tot = e + t;
+        const rate = h > 0 ? (tot / h) : 0;
+        rows.push([
+          formatDateGR(s.date),
+          h.toFixed(2).replace('.', ','),
+          e.toFixed(2).replace('.', ','),
+          t.toFixed(2).replace('.', ','),
+          tot.toFixed(2).replace('.', ','),
+          rate.toFixed(2).replace('.', ',')
+        ].join(';'));
+      });
+
+      const csvContent = '\uFEFF' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      triggerDownload(blob, `vardies_excel_${getTodayISO()}.csv`);
+      showToast('Το αρχείο Excel (CSV) εξήχθη!');
+    }
+
+    function importBackup(e) {
+      const file = e.target && e.target.files ? e.target.files[0] : null;
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        try {
+          const parsed = JSON.parse(String(evt.target.result || ''));
+          const rawList = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.shifts) ? parsed.shifts : null);
+
+          if (!rawList) {
+            showToast('Μη έγκυρο αρχείο backup.', 'error');
+            return;
+          }
+
+          const validShifts = rawList
+            .filter(item => item && typeof item === 'object')
+            .map((item, idx) => ({
+              id: item.id || ('imp_' + Date.now() + '_' + idx),
+              date: String(item.date || getTodayISO()).slice(0, 10),
+              hours: parseNum(item.hours),
+              earnings: parseNum(item.earnings),
+              tips: parseNum(item.tips)
+            }));
+
+          if (validShifts.length === 0) {
+            showToast('Το αρχείο backup δεν περιείχε βάρδιες.', 'error');
+            return;
+          }
+
+          if (shifts.length > 0) {
+            const replaceAll = await showConfirm(
+              'Επαναφορά Backup',
+              `Βρέθηκαν ${validShifts.length} βάρδιες. Θέλεις Αντικατάσταση των υπαρχόντων ή Συγχώνευση;`,
+              'Αντικατάσταση',
+              'Συγχώνευση',
+              false
+            );
+            if (replaceAll) {
+              shifts = validShifts;
+            } else {
+              const existingIds = new Set(shifts.map(s => s.id));
+              validShifts.forEach(vs => {
+                if (!existingIds.has(vs.id)) shifts.push(vs);
+              });
+            }
+          } else {
+            shifts = validShifts;
+          }
+
+          shifts.sort((a, b) => b.date.localeCompare(a.date));
+          saveShifts();
+          applyQuickRange('all');
+          renderHistory();
+          showToast(`Επαναφέρθηκαν ${validShifts.length} βάρδιες!`);
+        } catch (err) {
+          showToast('Σφάλμα ανάγνωσης αρχείου backup.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // -------------------------------------------------------------------------
+    // Αρχικοποίηση Εφαρμογής
+    // -------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadShifts();
+
+      const inputDate = document.getElementById('input-date');
+      if (inputDate) inputDate.value = getTodayISO();
+
+      // Ζωντανός υπολογισμός σε κάθε πληκτρολόγηση (iOS Safari compatible)
+      ['input-hours', 'input-earnings', 'input-tips'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        ['input', 'keyup', 'change', 'blur'].forEach(evt => {
+          el.addEventListener(evt, window.handleLivePreview);
+        });
+      });
+
+      // Υποβολή φόρμας
+      const shiftForm = document.getElementById('shift-form');
+      if (shiftForm) shiftForm.addEventListener('submit', handleFormSubmit);
+
+      const btnCancelEdit = document.getElementById('btn-cancel-edit');
+      if (btnCancelEdit) btnCancelEdit.addEventListener('click', resetForm);
+
+      // Theme toggle
+      const btnTheme = document.getElementById('btn-theme-toggle');
+      if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+
+      // Γρήγορα φίλτρα ημερομηνιών
+      document.querySelectorAll('.range-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyQuickRange(btn.dataset.range || 'all');
+        });
+      });
+
+      // Ελεύθερες ημερομηνίες Από / Έως
+      const statsFrom = document.getElementById('stats-from');
+      const statsTo = document.getElementById('stats-to');
+      if (statsFrom) {
+        statsFrom.addEventListener('change', () => {
+          activeRange = 'custom';
+          document.querySelectorAll('.range-pill').forEach(btn => {
+            btn.className = 'range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300';
+          });
+          renderStats();
+        });
+      }
+      if (statsTo) {
+        statsTo.addEventListener('change', () => {
+          activeRange = 'custom';
+          document.querySelectorAll('.range-pill').forEach(btn => {
+            btn.className = 'range-pill ios-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-iosInputDark text-zinc-600 dark:text-zinc-300';
+          });
+          renderStats();
+        });
+      }
+
+      // Εναλλαγή μετρικής (Σύνολο / Έσοδα / Tips)
+      document.querySelectorAll('.metric-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedMetric = btn.dataset.metric || 'total';
+          renderStats();
+        });
+      });
+
+      // Κάτω μπάρα εναλλαγής καρτελών
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.dataset.tab || 'main');
+        });
+      });
+
+      // Backup & Restore κουμπιά
+      const btnExportJson = document.getElementById('btn-export-json');
+      const btnExportCsv = document.getElementById('btn-export-csv');
+      const inputImportJson = document.getElementById('input-import-json');
+      if (btnExportJson) btnExportJson.addEventListener('click', exportBackup);
+      if (btnExportCsv) btnExportCsv.addEventListener('click', exportCSV);
+      if (inputImportJson) inputImportJson.addEventListener('change', importBackup);
+
+      // Αρχικό render
+      applyQuickRange('all');
+      renderHistory();
+      window.handleLivePreview();
+    });
+  </script>
+</body>
+</html>
